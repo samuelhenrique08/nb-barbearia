@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import AgendamentoForm from "./AgendamentoForm";
 
-// Remova a linha export const dynamic = "force-dynamic"; 
+// Informa ao Next.js 16 que esta rota pode ser renderizada de forma "bloqueante"
+export const instant = false;
 
 export default async function AgendarPage() {
   const supabase = await createClient();
