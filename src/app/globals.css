@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-nb-navy text-nb-cream;
+  }
+  
+  /* Scrollbar customizada para combinar com o tema */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-nb-navy;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-nb-gold rounded-full;
+  }
+}
