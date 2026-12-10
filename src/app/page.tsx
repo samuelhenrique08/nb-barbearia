@@ -4,7 +4,7 @@ export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24">
       <div className="text-center space-y-6">
-        {/* Placeholder da Logo (Depois você coloca a imagem real) */}
+        
         <h1 className="font-serif text-7xl md:text-9xl tracking-tighter text-nb-cream">
           NB
         </h1>
