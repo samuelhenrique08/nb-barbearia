@@ -2,19 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client"; // Import necessário para salvar no banco
 
 // Tipagens baseadas no nosso banco
 type Servico = { id: string; nome: string; preco: number; duracao_minutos: number };
 type Barbeiro = { id: string; nome: string };
 
-export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico[], barbeiros: Barbeiro[] }) {
+export default function AgendamentoForm({ servicos, barbeiros }: { servicos: Servico[], barbeiros: Barbeiro[] }) {
   const [step, setStep] = useState(1);
   const [selectedServico, setSelectedServico] = useState<Servico | null>(null);
   const [selectedBarbeiro, setSelectedBarbeiro] = useState<Barbeiro | null>(null);
 
-  // Estados temporários para data e hora (vamos implementar a lógica real depois)
   const [data, setData] = useState("");
   const [hora, setHora] = useState("");
+  
+  // Novos estados para a lógica real
+  const [horariosDisponiveis, setHorariosDisponiveis] = useState<string[]>([]);
+  const [isLoadingHorarios, setIsLoadingHorarios] = useState(false);
+  const [clienteNome, setClienteNome] = useState("");
+  const [clienteTelefone, setClienteTelefone] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   return (
     <main className="min-h-screen bg-nb-navy text-nb-cream flex flex-col items-center py-20 px-4">
@@ -83,7 +90,7 @@ export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico
             </div>
           )}
 
-          {/* Passo 3: Data e Hora (Visual por enquanto) */}
+          {/* Passo 3: Data e Hora (Agora dinâmico) */}
           {step === 3 && (
             <div className="space-y-4">
               <h2 className="font-serif text-2xl mb-6">Escolha a data e hora</h2>
@@ -93,26 +100,46 @@ export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico
                   <input
                     type="date"
                     value={data}
-                    onChange={(e) => setData(e.target.value)}
+                    onChange={async (e) => {
+                      const novaData = e.target.value;
+                      setData(novaData);
+                      setHora(""); // Reseta a hora escolhida
+                      
+                      if (novaData && selectedBarbeiro && selectedServico) {
+                        setIsLoadingHorarios(true);
+                        // Chama a API que criamos no back-end
+                        const res = await fetch(`/api/horarios?data=${novaData}&barbeiroId=${selectedBarbeiro.id}&servicoId=${selectedServico.id}`);
+                        const json = await res.json();
+                        setHorariosDisponiveis(json.horarios || []);
+                        setIsLoadingHorarios(false);
+                      }
+                    }}
                     className="w-full bg-nb-navy border border-nb-cream/20 rounded p-3 text-nb-cream focus:border-nb-gold outline-none"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm mb-2 text-nb-cream/70">Horário</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {/* Exemplo estático de horários */}
-                    {["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"].map((h) => (
-                      <button
-                        key={h}
-                        onClick={() => setHora(h)}
-                        className={`p-3 border rounded text-center transition-colors ${hora === h ? 'bg-nb-gold text-nb-navy border-nb-gold font-bold' : 'border-nb-cream/20 hover:border-nb-gold'}`}
-                      >
-                        {h}
-                      </button>
-                    ))}
+                
+                {isLoadingHorarios ? (
+                  <p className="text-nb-gold text-sm animate-pulse">Carregando horários...</p>
+                ) : horariosDisponiveis.length > 0 ? (
+                  <div>
+                    <label className="block text-sm mb-2 text-nb-cream/70">Horário</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {horariosDisponiveis.map((h) => (
+                        <button
+                          key={h}
+                          onClick={() => setHora(h)}
+                          className={`p-3 border rounded text-center transition-colors ${hora === h ? 'bg-nb-gold text-nb-navy border-nb-gold font-bold' : 'border-nb-cream/20 hover:border-nb-gold'}`}
+                        >
+                          {h}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : data ? (
+                  <p className="text-red-400 text-sm">Nenhum horário disponível para esta data.</p>
+                ) : null}
               </div>
+              
               <div className="flex justify-between mt-8">
                 <button onClick={() => setStep(2)} className="text-sm text-nb-cream/50 hover:text-nb-cream">
                   &larr; Voltar
@@ -138,6 +165,8 @@ export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico
                   <input
                     type="text"
                     placeholder="Seu nome"
+                    value={clienteNome}
+                    onChange={(e) => setClienteNome(e.target.value)}
                     className="w-full bg-nb-navy border border-nb-cream/20 rounded p-3 text-nb-cream focus:border-nb-gold outline-none"
                   />
                 </div>
@@ -146,6 +175,8 @@ export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico
                   <input
                     type="tel"
                     placeholder="(00) 00000-0000"
+                    value={clienteTelefone}
+                    onChange={(e) => setClienteTelefone(e.target.value)}
                     className="w-full bg-nb-navy border border-nb-cream/20 rounded p-3 text-nb-cream focus:border-nb-gold outline-none"
                   />
                 </div>
@@ -164,10 +195,39 @@ export default function AgendarPage({ servicos, barbeiros }: { servicos: Servico
                   &larr; Voltar
                 </button>
                 <button
-                  onClick={() => alert("Aqui vamos salvar no banco de dados em breve!")}
-                  className="px-8 py-3 bg-nb-gold text-nb-navy font-bold uppercase tracking-widest rounded hover:bg-nb-cream transition-colors"
+                  onClick={async () => {
+                    if (!clienteNome || !clienteTelefone || !data || !hora || !selectedServico || !selectedBarbeiro) return;
+                    
+                    setIsSubmitting(true);
+                    
+                    // Cria a data completa em formato ISO (UTC)
+                    const dataHoraInicio = new Date(`${data}T${hora}:00.000Z`);
+                    const dataHoraFim = new Date(dataHoraInicio.getTime() + selectedServico.duracao_minutos * 60000);
+
+                    const supabase = createClient();
+                    const { error } = await supabase.from("agendamentos").insert({
+                      cliente_nome: clienteNome,
+                      cliente_telefone: clienteTelefone,
+                      servico_id: selectedServico.id,
+                      barbeiro_id: selectedBarbeiro.id,
+                      data_hora_inicio: dataHoraInicio.toISOString(),
+                      data_hora_fim: dataHoraFim.toISOString(),
+                    });
+
+                    setIsSubmitting(false);
+
+                    if (error) {
+                      alert("Erro ao agendar. Tente novamente.");
+                      console.error(error);
+                    } else {
+                      alert("Agendamento realizado com sucesso!");
+                      // Aqui você pode redirecionar para o WhatsApp ou para uma tela de sucesso depois
+                    }
+                  }}
+                  disabled={isSubmitting || !clienteNome || !clienteTelefone}
+                  className="px-8 py-3 bg-nb-gold text-nb-navy font-bold uppercase tracking-widest rounded hover:bg-nb-cream transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Confirmar Agendamento
+                  {isSubmitting ? "Agendando..." : "Confirmar Agendamento"}
                 </button>
               </div>
             </div>
