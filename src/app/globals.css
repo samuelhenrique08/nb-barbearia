@@ -1,20 +1,18 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-@layer base {
-  body {
-    @apply bg-nb-navy text-nb-cream;
-  }
-  
-  /* Scrollbar customizada para combinar com o tema */
-  ::-webkit-scrollbar {
-    width: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    @apply bg-nb-navy;
-  }
-  ::-webkit-scrollbar-thumb {
-    @apply bg-nb-gold rounded-full;
-  }
+/* 1. Referencia o próprio Tailwind para o @apply funcionar */
+@reference "tailwindcss";
+
+/* 2. Define as cores da NB Barbearia para o Tailwind v4 */
+@theme {
+  --color-nb-navy: #0A1128;
+  --color-nb-cream: #F5F0E1;
+  --color-nb-gold: #C5A059;
+  --color-nb-dark: #111B3D;
+}
+
+/* 3. Aplica os estilos base usando as variáveis */
+body {
+  background-color: var(--color-nb-navy);
+  color: var(--color-nb-cream);
 }
